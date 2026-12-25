@@ -1,0 +1,9 @@
+.env
+.env.*
+.history
+.git
+node_modules
+client/node_modules
+client/dist
+coverage
+npm-debug.log*
