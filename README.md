@@ -33,7 +33,13 @@ To create an admin for the admin-only simulation endpoint, configure `ADMIN_EMAI
 
 For Redis fan-out across multiple API/WebSocket instances, configure `REDIS_URL` on each instance. Run the automatic demo simulator on exactly one instance; set `SIMULATOR_ENABLED=false` on the other instances. Redis pub/sub forwards ball, commentary, chat, correction, and innings events to fans connected to every instance. Without Redis, the realtime hub works in single-process mode.
 
+## Test logins
+
+There are no shared or hard-coded test credentials. Create a fan account with the signup form. To test admin-only controls, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the deployment environment before first startup, then log in with that account. The application seeds it with the `admin` role; fan signup cannot grant admin privileges. Keep the admin password private and do not add real credentials to this repository.
+
 ## Features
+
+Status: implemented locally and covered by the repository tests unless marked conditional or limited below. Production-only behavior still requires valid service credentials and a reachable database.
 
 - Signup/login with bcrypt password hashes, expiring JWTs and server-enforced fan/admin roles.
 - A sequenced ball feed, legal-ball scorecard and WebSocket delivery fan-out.
@@ -46,6 +52,7 @@ For Redis fan-out across multiple API/WebSocket instances, configure `REDIS_URL`
 - The Live view shows only the current batting pair and two most-recent bowlers; the Scorecard tab has separate first- and second-innings selectors for full figures.
 - Installable PWA: the service worker caches the app shell and static assets, while the client stores recent balls and the latest match metadata for an offline scorecard. Live updates resume from the last stored sequence when connectivity returns.
 - Innings recap: when an innings ends, the server selects three highlights from verified scorecard facts; an available Groq model chooses which facts to feature without generating new statistics.
+- Admin-only AI commentary switch: pauses/resumes provider-generated commentary for the match and syncs the setting to connected clients. Deterministic fallback commentary remains available when AI is disabled or unavailable.
 
 ## ODI simulator and scoreboards
 
@@ -63,6 +70,15 @@ DRS and DLS depend on umpire, tracking, and weather decisions, so the demo never
 
 This is a live simulator, not a complete match-official system: it does not model field placements, ball tracking, boundary-catch geometry, concussion substitutions, or every Law/competition-specific edge case.
 
+## AI usage log
+
+- **Provider/model:** Groq API, using `GROQ_MODEL` (default `openai/gpt-oss-120b`). AI features are optional and require `GROQ_API_KEY`.
+- **Ball commentary:** asynchronously sends only delivery facts (batter, runs, extras, wicket, over and ball) and requests one short line. The feed is stored and broadcast first; provider latency does not block the live ball. The model prompt forbids adding facts; deterministic fallback commentary is used when no AI result is available. Admins can disable provider-generated commentary in the scoreboard.
+- **Chat moderation:** sends the message text for an `ALLOW`/`BLOCK` decision. Local abuse-pattern checks run first; if Groq is unavailable, the local check is the fallback. The API blocks a message with HTTP 422 when moderation rejects it.
+- **Ask the match:** Groq receives the question only to classify its intent. The server computes supported answers from stored match deliveries; the model does not generate score values. Unsupported questions are declined.
+- **Innings highlights:** the server creates candidate statements from stored scorecard data and asks Groq only to select three candidate IDs. The server returns the original verified statements; it uses the first three facts if selection fails.
+- **Data handling:** chat text and questions may be sent to Groq when the provider is configured. No authentication tokens or passwords are included in these prompts. Configure provider access and review its current data-handling terms before using real fan messages.
+
 ## API
 
 - `GET /api/health`
@@ -74,6 +90,7 @@ This is a live simulator, not a complete match-official system: it does not mode
 - `GET /api/matches/:id/chat` / `POST /api/matches/:id/chat` (`text`)
 - `POST /api/matches/:id/ask` (`question`)
 - `POST /api/matches/:id/simulate` (admin only)
+- `PATCH /api/matches/:id/ai-commentary` (`enabled`, admin only)
 - `POST /api/matches/:id/rules-events` (admin-only `drs_review` / `dls_revision`)
 - WebSocket `/ws?matchId=demo&since=<seq>`
 
