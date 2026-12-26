@@ -337,6 +337,26 @@ app.post('/api/matches/:id/simulate', validMatchId, authenticate, requireAdmin, 
   }
 });
 
+app.patch('/api/matches/:id/ai-commentary', validMatchId, authenticate, requireAdmin, async (req, res, next) => {
+  try {
+    if (typeof req.body?.enabled !== 'boolean') {
+      return res.status(400).json({ error: 'enabled must be a boolean.' });
+    }
+    const match = await updateMatch(req.params.id, {
+      aiCommentaryEnabled: req.body.enabled,
+      updatedAt: new Date()
+    });
+    if (!match) return res.status(404).json({ error: 'Match not found.' });
+    broadcast(req.params.id, {
+      type: 'ai_commentary_setting',
+      enabled: req.body.enabled
+    });
+    return res.json({ enabled: req.body.enabled });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 app.post('/api/matches/:id/rules-events', validMatchId, authenticate, requireAdmin, async (req, res, next) => {
   try {
     const match = await getMatch(req.params.id);

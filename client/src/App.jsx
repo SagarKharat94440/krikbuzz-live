@@ -199,6 +199,8 @@ function App() {
   const [predictionBusy, setPredictionBusy] = useState(false);
   const [prediction, setPrediction] = useState('');
   const [predictionStatus, setPredictionStatus] = useState('');
+  const [aiCommentaryEnabled, setAiCommentaryEnabled] = useState(true);
+  const [aiCommentaryBusy, setAiCommentaryBusy] = useState(false);
   const chatEndRef = useRef(null);
   const latestSeq = balls.at(-1)?.seq || 0;
   const latestSeqRef = useRef(0);
@@ -232,6 +234,7 @@ function App() {
       setBalls(freshBalls);
       setChat(chatResult.status === 'fulfilled' ? chatResult.value.messages || [] : []);
       setMatch(freshMatch);
+      setAiCommentaryEnabled(freshMatch?.aiCommentaryEnabled !== false);
       setLeaderboard(boardResult.status === 'fulfilled' ? boardResult.value.leaderboard || [] : []);
       if (ballResult.status === 'rejected' || matchResult.status === 'rejected') {
         setFeedError(cached
@@ -313,6 +316,9 @@ function App() {
               : previous);
           } else if (message.type === 'match_result') {
             setMatchResult({ id: Date.now(), text: message.result });
+          } else if (message.type === 'ai_commentary_setting') {
+            setAiCommentaryEnabled(message.enabled);
+            setMatch(previous => previous ? { ...previous, aiCommentaryEnabled: message.enabled } : previous);
           } else if (message.type === 'innings_summary') {
             setMatch(previous => previous ? {
               ...previous,
@@ -613,6 +619,25 @@ function App() {
     } finally {
       setAskBusy(false);
     }
+
+    async function toggleAiCommentary() {
+      if (!token || user?.role !== 'admin') return;
+      const enabled = !aiCommentaryEnabled;
+      setAiCommentaryBusy(true);
+      setActionError('');
+      try {
+        await request(`/api/matches/${MATCH_ID}/ai-commentary`, {
+          method: 'PATCH',
+          body: JSON.stringify({ enabled })
+        }, token);
+        setAiCommentaryEnabled(enabled);
+        setMatch(previous => previous ? { ...previous, aiCommentaryEnabled: enabled } : previous);
+      } catch (error) {
+        setActionError(error.message);
+      } finally {
+        setAiCommentaryBusy(false);
+      }
+    }
   }
 
   if (loading) {
@@ -678,7 +703,22 @@ function App() {
           </div>
           <div className="scoreboard-commentary" aria-live="polite">
             <span>{currentBall ? `BALL ${currentBall.over + 1}.${currentBall.ball} COMMENTARY` : 'LIVE COMMENTARY'}</span>
-            <p>{currentBall?.commentary || 'Commentary will appear with the first delivery.'}</p>
+            <p>{aiCommentaryEnabled
+              ? (currentBall?.commentary || 'Commentary will appear with the first delivery.')
+              : 'AI commentary is disabled. Ball-by-ball updates remain live.'}</p>
+            {user?.role === 'admin' && (
+              <button
+                type="button"
+                className={`ai-commentary-toggle ${aiCommentaryEnabled ? 'enabled' : ''}`}
+                role="switch"
+                aria-checked={aiCommentaryEnabled}
+                aria-label={`${aiCommentaryEnabled ? 'Disable' : 'Enable'} AI commentary`}
+                onClick={toggleAiCommentary}
+                disabled={aiCommentaryBusy}
+              >
+                <span>{aiCommentaryEnabled ? 'AI ON' : 'AI OFF'}</span><i aria-hidden="true" />
+              </button>
+            )}
           </div>
           {matchResult && <div className="match-result-banner" role="status">{matchResult.text}</div>}
           <div className="match-footer">
@@ -725,7 +765,7 @@ function App() {
               {balls.slice(-12).reverse().map(ball => (
                 <article className={`ball-row ${ball.wicket ? 'ball-row-wicket' : ''}`} key={ball.seq}>
                   <div className="ball-index"><span>{ball.over + 1}.{ball.ball}</span><b>{ball.wicket ? 'W' : ball.extraType ? `${ball.extras}${ball.extraType === 'no_ball' ? 'nb' : ball.extraType === 'wide' ? 'wd' : ball.extraType === 'leg_bye' ? 'lb' : 'b'}` : ball.runs}</b></div>
-                  <div className="ball-copy"><p>{ball.commentary || 'A new delivery from the middle.'}</p><small>{ball.batter} <span>·</span> {ball.bowler}</small></div>
+                  <div className="ball-copy"><p>{aiCommentaryEnabled ? (ball.commentary || 'A new delivery from the middle.') : 'Delivery update · AI commentary disabled.'}</p><small>{ball.batter} <span>·</span> {ball.bowler}</small></div>
                   <span className={`ball-points ${ball.runs === 4 || ball.runs === 6 ? 'highlight' : ''}`}>{ball.wicket ? 'OUT' : ball.runs === 4 ? 'FOUR' : ball.runs === 6 ? 'SIX' : ball.extras ? 'EXTRA' : 'LIVE'}</span>
                 </article>
               ))}

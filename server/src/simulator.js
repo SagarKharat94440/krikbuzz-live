@@ -168,6 +168,7 @@ export async function simulateBall(matchId = 'demo') {
     oversLimit: ODI_RULES.maxOvers,
     wicketsLimit: ODI_RULES.maxWickets,
     superOverNumber: 0,
+    aiCommentaryEnabled: true,
     tossWinner: 'IND',
     tossDecision: 'bat',
     battingFirst: 'IND',
@@ -380,7 +381,7 @@ export async function simulateBall(matchId = 'demo') {
   const savedBall = await saveBall(matchId, ball);
   broadcast(matchId, { type: 'ball', ...savedBall });
 
-  void generateCommentary(ball).then(async commentary => {
+  if (match.aiCommentaryEnabled !== false) void generateCommentary(ball).then(async commentary => {
     if (!commentary || commentary === ball.commentary) return;
     await updateBallCommentary(matchId, ball.seq, commentary);
     broadcast(matchId, { type: 'commentary', seq: ball.seq, commentary });

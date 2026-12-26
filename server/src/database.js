@@ -22,6 +22,7 @@ const matchSchema = new mongoose.Schema({
   tossWinner: { type: String, enum: ['IND', 'AUS'] },
   tossDecision: { type: String, enum: ['bat', 'bowl'] },
   battingFirst: { type: String, enum: ['IND', 'AUS'] },
+  aiCommentaryEnabled: { type: Boolean, default: true },
   inningsSummaries: { type: mongoose.Schema.Types.Mixed, default: {} },
   updatedAt: Date
 }, { versionKey: false });

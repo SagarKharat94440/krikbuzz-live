@@ -43,6 +43,17 @@ async function post(path, body, authToken) {
   });
 }
 
+async function patch(path, body, authToken) {
+  return fetch(`${baseUrl}${path}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+    },
+    body: JSON.stringify(body)
+  });
+}
+
 test('health endpoint and fan signup/login contract', async () => {
   const health = await fetch(`${baseUrl}/api/health`);
   assert.deepEqual(await health.json(), { status: 'ok' });
@@ -376,6 +387,42 @@ test('simulator repairs legacy bowler assignments that would exhaust the quota e
   for (const ball of balls) {
     assert.equal(ball.bowler, getBowlerForOver(bowlers, ball.over));
   }
+});
+
+test('admins can enable or disable AI commentary for a match', async () => {
+  const admin = await createUser({
+    email: `commentary-admin-${Date.now()}@example.test`,
+    name: 'Commentary Admin',
+    passwordHash: 'test-only',
+    role: 'admin'
+  });
+  const adminToken = jwt.sign({ sub: String(admin._id), role: 'admin' }, process.env.JWT_SECRET);
+  await ensureMatch({
+    _id: 'commentary-toggle-test',
+    title: 'Commentary test',
+    home: 'IND',
+    away: 'AUS',
+    status: 'LIVE',
+    innings: 1,
+    oversLimit: 50,
+    wicketsLimit: 10,
+    aiCommentaryEnabled: true,
+    battingFirst: 'IND',
+    updatedAt: new Date()
+  });
+
+  const disabled = await patch('/api/matches/commentary-toggle-test/ai-commentary', {
+    enabled: false
+  }, adminToken);
+  assert.equal(disabled.status, 200);
+  assert.equal((await disabled.json()).enabled, false);
+  assert.equal((await getMatch('commentary-toggle-test')).aiCommentaryEnabled, false);
+
+  const enabled = await patch('/api/matches/commentary-toggle-test/ai-commentary', {
+    enabled: true
+  }, adminToken);
+  assert.equal(enabled.status, 200);
+  assert.equal((await enabled.json()).enabled, true);
 });
 
 test('admins can apply manual DLS revisions and DRS decisions with review limits', async () => {
