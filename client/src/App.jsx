@@ -184,7 +184,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
   const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const [activeTab, setActiveTab] = useState('live');
+  const [activeTab, setActiveTab] = useState('home');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [chatText, setChatText] = useState('');
   const [question, setQuestion] = useState('');
@@ -520,6 +520,9 @@ function App() {
   const homeHasBatted = inningsSummaries.has(homeInnings);
   const awayHasBatted = inningsSummaries.has(awayInnings);
   const battingTeam = innings % 2 === 1 ? firstTeamOfPair : secondTeamOfPair;
+  const topScorer = [...scorecard.batting].sort((a, b) => b.runs - a.runs)[0];
+  const boundaryLeader = [...scorecard.batting]
+    .sort((a, b) => b.fours + b.sixes - a.fours - a.sixes || b.runs - a.runs)[0];
 
   async function submitAuth(event) {
     event.preventDefault();
@@ -647,7 +650,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#match" aria-label="Krikbuzz Live home" onClick={() => navigateTo('live')}>
+        <a className="brand" href="#home" aria-label="Krikbuzz Live home" onClick={() => navigateTo('home')}>
           <span className="brand-mark">K</span><span>krikbuzz<span className="brand-light">live</span></span>
         </a>
         <button
@@ -661,12 +664,15 @@ function App() {
           <span /><span /><span />
         </button>
         <nav id="main-navigation" className={`top-nav ${mobileNavOpen ? 'nav-open' : ''}`} aria-label="Main navigation">
-          <a className={activeTab === 'live' ? 'nav-active' : ''} aria-current={activeTab === 'live' ? 'page' : undefined} href="#match" onClick={() => navigateTo('live')}>Matches</a>
-          <a href="#predictions" onClick={() => navigateTo('fan zone')}>Predictions</a>
-          <a className={activeTab === 'fan zone' ? 'nav-active' : ''} aria-current={activeTab === 'fan zone' ? 'page' : undefined} href="#fan-zone" onClick={() => navigateTo('fan zone')}>Fan zone</a>
+          <a className={activeTab === 'home' ? 'nav-active' : ''} aria-current={activeTab === 'home' ? 'page' : undefined} href="#home" onClick={() => navigateTo('home')}>Home</a>
+          <a className={activeTab === 'live' ? 'nav-active' : ''} aria-current={activeTab === 'live' ? 'page' : undefined} href="#match" onClick={() => navigateTo('live')}>Live</a>
+          <a className={activeTab === 'scorecard' ? 'nav-active' : ''} aria-current={activeTab === 'scorecard' ? 'page' : undefined} href="#scorecard" onClick={() => { navigateTo('scorecard'); setScorecardInnings(innings); }}>Scorecard</a>
+          <a className={activeTab === 'predictions' ? 'nav-active' : ''} aria-current={activeTab === 'predictions' ? 'page' : undefined} href="#predictions" onClick={() => navigateTo('predictions')}>Fan zone</a>
+          <a className={activeTab === 'ask' ? 'nav-active' : ''} aria-current={activeTab === 'ask' ? 'page' : undefined} href="#ask-match" onClick={() => navigateTo('ask')}>Ask AI</a>
+          <a className={activeTab === 'chat' ? 'nav-active' : ''} aria-current={activeTab === 'chat' ? 'page' : undefined} href="#fan-chat" onClick={() => navigateTo('chat')}>Chat</a>
         </nav>
         <div className="top-actions">
-          <button className="icon-button search-button" aria-label="Search matches">⌕</button>
+          <button className="icon-button search-button" aria-label="Open leaderboard" onClick={() => navigateTo('predictions')}>♜</button>
           {user ? (
             <button className="profile-button" onClick={signOut} title="Sign out">
               <span className="avatar">{initials(user.name)}</span><span className="profile-name">{user.name}</span>
@@ -681,7 +687,21 @@ function App() {
         <div className="breadcrumbs"><span>Home</span><b>/</b><span>Cricket</span><b>/</b><strong>Live match centre</strong></div>
         {feedError && <div className={`notice ${isOnline ? 'error-notice' : 'offline-notice'}`} role="status">{feedError}{isOnline && feedError.includes('Reconnecting') ? ' Your scorecard remains available.' : ''}</div>}
         {!match && <div className="notice error-notice" role="alert">Match data is unavailable. Check that the API server is running.</div>}
-        <section className="match-hero" id="match" aria-label="Live match scoreboard">
+        {activeTab === 'home' && (
+          <section className="home-intro" id="home">
+            <div className="home-intro-copy">
+              <span className="home-live-label"><span className="live-dot" /> LIVE NOW · SIMULATED MATCH</span>
+              <h1>Every ball,<br />the moment it's bowled.</h1>
+              <p>Follow the score live, call the next over, chat with fans, and ask questions answered from the match data.</p>
+              <div className="home-actions">
+                <button className="primary-button" type="button" onClick={() => navigateTo('live')}>Open match centre <span>→</span></button>
+                <button className="secondary-button" type="button" onClick={() => navigateTo('predictions')}>Predict the next over <span>↗</span></button>
+              </div>
+            </div>
+            <div className="home-intro-art" aria-hidden="true"><span>LIVE</span><i /><b>01</b></div>
+          </section>
+        )}
+        <section className={`match-hero ${activeTab !== 'home' && activeTab !== 'live' ? 'section-tab-hidden' : ''}`} id="match" aria-label="Live match scoreboard">
           <div className="hero-topline">
             <div className="series-label"><span className="live-dot" /> LIVE <span className="divider">/</span> {match?.title || 'India vs Australia'} <span className="series-muted">· ICC ODI · {match?.tossWinner || 'IND'} won toss, chose to {match?.tossDecision || 'bat'}</span></div>
             <button className="share-button" onClick={() => navigator.clipboard?.writeText(window.location.href)}>↗ <span>Share match</span></button>
@@ -727,8 +747,103 @@ function App() {
           </div>
         </section>
 
-        <nav className="match-tabs" aria-label="Match sections">
-          {[['live', 'Live'], ['scorecard', 'Scorecard'], ['fan zone', 'Fan Zone']].map(([tab, label]) => (
+        {activeTab === 'home' && (
+          <section className="home-sections" aria-label="Match overview">
+            <div className="home-section-heading">
+              <div><span className="eyebrow">YOUR MATCHDAY</span><h2>Where to start</h2></div>
+              <span className="home-section-hint">Everything happening, in one place</span>
+            </div>
+            <div className="home-start-grid">
+              <button type="button" className="home-start-card" onClick={() => navigateTo('live')}>
+                <span className="home-card-icon live-card-icon">◉</span><strong>Follow live</strong>
+                <span>The score, current players, and every delivery as it happens.</span><b>Open live feed <i>→</i></b>
+              </button>
+              <button type="button" className="home-start-card" onClick={() => { setScorecardInnings(innings); navigateTo('scorecard'); }}>
+                <span className="home-card-icon score-card-icon">▤</span><strong>Read the scorecard</strong>
+                <span>Full batting and bowling figures for both innings.</span><b>View scorecard <i>→</i></b>
+              </button>
+              <button type="button" className="home-start-card" onClick={() => navigateTo('predictions')}>
+                <span className="home-card-icon prediction-card-icon">◎</span><strong>Call the over</strong>
+                <span>Predict the next over's runs and climb the fan leaderboard.</span><b>Make a prediction <i>→</i></b>
+              </button>
+            </div>
+
+            <div className="home-overview-grid">
+              <section className="home-content-card" aria-label="Top match performers">
+                <div className="home-section-heading compact">
+                  <div><span className="eyebrow">THIS MATCH</span><h2>Performers</h2></div>
+                  <button type="button" className="text-button" onClick={() => { setScorecardInnings(innings); navigateTo('scorecard'); }}>Full scorecard →</button>
+                </div>
+                {topScorer ? (
+                  <div className="performer-row">
+                    <span className="performer-avatar">{initials(topScorer.name)}</span>
+                    <span className="performer-copy"><small>TOP SCORER</small><strong>{topScorer.name}{topScorer.name === score.striker ? '*' : ''}</strong><span>{battingTeam} · {topScorer.balls} balls · SR {topScorer.strikeRate}</span></span>
+                    <b className="performer-value">{topScorer.runs}</b>
+                  </div>
+                ) : <p className="home-empty">The first batter will appear here after the opening delivery.</p>}
+                {boundaryLeader && boundaryLeader.name !== topScorer?.name && (
+                  <div className="performer-row secondary-performer">
+                    <span className="performer-avatar boundary-avatar">✦</span>
+                    <span className="performer-copy"><small>MOST BOUNDARIES</small><strong>{boundaryLeader.name}</strong><span>{boundaryLeader.fours} fours · {boundaryLeader.sixes} sixes</span></span>
+                    <b className="performer-value">{boundaryLeader.fours + boundaryLeader.sixes}</b>
+                  </div>
+                )}
+              </section>
+
+              <section className="home-content-card home-quick-leaderboard" aria-label="Leading fans">
+                <div className="home-section-heading compact">
+                  <div><span className="eyebrow">FAN ZONE</span><h2>Top fans</h2></div>
+                  <button type="button" className="text-button" onClick={() => navigateTo('predictions')}>Leaderboard →</button>
+                </div>
+                {leaderboard.slice(0, 3).map((player, index) => (
+                  <div className="leader-row" key={player._id}><span className={`rank rank-${index + 1}`}>{index + 1}</span><span className="leader-avatar">{initials(player.name)}</span><span className="leader-name">{player.name}</span><b className="leader-points">{player.points}<small> pts</small></b></div>
+                ))}
+                {!leaderboard.length && <p className="home-empty">Make the first prediction to take the top spot.</p>}
+              </section>
+            </div>
+
+            <div className="home-section-heading ai-section-title">
+              <div><span className="eyebrow">GROUNDED IN MATCH DATA</span><h2>On every ball, AI in this match</h2></div>
+            </div>
+            <div className="home-ai-grid">
+              <section className="home-content-card home-commentary-card" aria-label="Latest AI commentary">
+                <div className="home-ai-label"><span>✦</span> COMMENTARY ON EVERY BALL</div>
+                <p>{aiCommentaryEnabled ? (currentBall?.commentary || 'Commentary will appear with the first delivery.') : 'AI commentary is switched off. Live score updates are still running.'}</p>
+                <small>{currentBall ? `${currentBall.over + 1}.${currentBall.ball} · ${currentBall.bowler} to ${currentBall.batter}` : 'Waiting for the first delivery'}</small>
+                <button type="button" className="text-button" onClick={() => navigateTo('live')}>All commentary →</button>
+              </section>
+              <section className="home-content-card home-ask-card" aria-label="Ask the match">
+                <div className="home-ai-label"><span>✳</span> ASK THE MATCH</div>
+                <p>Answers come from stored deliveries. If the scorecard can't answer, we'll say so.</p>
+                <button type="button" className="secondary-button" onClick={() => navigateTo('ask')}>Ask a question <span>→</span></button>
+                <button type="button" className="suggested-question" onClick={() => { setQuestion('Who is the top scorer?'); navigateTo('ask'); }}>Try: “Who is the top scorer?”</button>
+              </section>
+            </div>
+
+            <section className="home-content-card home-innings-card" aria-label="Innings summaries">
+              <div className="home-section-heading compact">
+                <div><span className="eyebrow">MATCH PROGRESS</span><h2>Innings summaries</h2></div>
+                <button type="button" className="text-button" onClick={() => { setScorecardInnings(innings); navigateTo('scorecard'); }}>Full scorecard →</button>
+              </div>
+              <div className="home-innings-list">
+                {[firstInnings, firstInnings + 1].map(inningsId => {
+                  const summary = inningsSummaries.get(inningsId);
+                  const inningsData = inningsScorecards.get(inningsId);
+                  return (
+                    <button className="home-innings-row" type="button" key={inningsId} onClick={() => { setScorecardInnings(inningsId); navigateTo('scorecard'); }}>
+                      <span><small>{inningsLabel(inningsId, summary)}</small><strong>{inningsData?.teamName || inningsTeamName(inningsId, summary)}</strong></span>
+                      <b>{summary ? `${summary.runs}/${summary.wickets}` : 'Yet to bat'}</b>
+                      <i>{summary?.overs || '—'}{summary ? ' ov' : ''}</i>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </section>
+        )}
+
+        <nav className={`match-tabs ${activeTab === 'home' ? 'section-tab-hidden' : ''}`} aria-label="Match sections">
+          {[['live', 'Live'], ['scorecard', 'Scorecard'], ['predictions', 'Fan Zone']].map(([tab, label]) => (
             <button
               key={tab}
               type="button"
@@ -742,7 +857,7 @@ function App() {
           ))}
         </nav>
 
-        <div className={`content-grid ${activeTab === 'live' ? '' : 'single-panel-mode'}`}>
+        <div className={`content-grid ${activeTab === 'live' ? '' : 'single-panel-mode'} ${activeTab === 'home' ? 'section-tab-hidden' : ''}`}>
           <section className={`main-column ${activeTab !== 'live' ? 'section-tab-hidden mobile-hidden' : ''}`} aria-label="Live match feed">
             <div className="section-heading">
               <div><span className="eyebrow">THE ACTION</span><h1>Live from the middle<span className="green-period">.</span></h1></div>
@@ -819,8 +934,8 @@ function App() {
             />
           </section>
 
-          <aside className={`side-column ${activeTab === 'scorecard' ? 'section-tab-hidden' : ''} ${activeTab !== 'fan zone' ? 'mobile-hidden' : ''}`} id="fan-zone">
-            <section className="panel prediction-panel" id="predictions">
+          <aside className={`side-column ${['predictions', 'ask', 'chat'].includes(activeTab) ? '' : 'section-tab-hidden'}`} id="fan-zone">
+            <section className={`panel prediction-panel ${activeTab !== 'predictions' ? 'section-tab-hidden' : ''}`} id="predictions">
               <div className="panel-title"><span className="panel-icon prediction-icon">✳</span><div><h2>Predict the over</h2><p>Call the runs. Climb the ranks.</p></div><span className="lock-tag">OVER {targetOver + 1}</span></div>
               <form onSubmit={submitPrediction}>
                 <fieldset className="prediction-options" disabled={predictionBusy}>
@@ -833,7 +948,7 @@ function App() {
               <div className="points-note"><span>✦</span> <b>10 pts</b> exact call <span className="note-sep">·</span> <b>3 pts</b> one away</div>
             </section>
 
-            <section className="panel leaderboard-panel">
+            <section className={`panel leaderboard-panel ${activeTab !== 'predictions' ? 'section-tab-hidden' : ''}`}>
               <div className="panel-title"><span className="panel-icon leaderboard-icon">♜</span><div><h2>Fan leaderboard</h2><p>Your predictions, your bragging rights.</p></div><button className="text-button" onClick={syncLeaderboard}>↻</button></div>
               <div className="leaderboard-list">
                 {leaderboard.slice(0, 4).map((player, index) => <div className={`leader-row ${player._id === user?.id ? 'leader-self' : ''}`} key={player._id}><span className={`rank rank-${index + 1}`}>{String(index + 1).padStart(2, '0')}</span><span className="leader-avatar">{initials(player.name)}</span><span className="leader-name">{player.name}{player._id === user?.id && <small>YOU</small>}</span><b className="leader-points">{player.points}<small> pts</small></b></div>)}
@@ -842,7 +957,7 @@ function App() {
               {thisUser && <div className="your-rank"><span>YOUR SCORE</span><b>{thisUser.points} <small>PTS</small></b></div>}
             </section>
 
-            <section className="panel ask-panel">
+            <section className={`panel ask-panel ${activeTab !== 'ask' ? 'section-tab-hidden' : ''}`} id="ask-match">
               <div className="ask-heading"><span className="sparkle">✳</span><div><span className="eyebrow">YOUR MATCH, ANSWERED</span><h2>Ask the match</h2></div><span className="ai-pill">AI</span></div>
               <p className="ask-description">Curious about the numbers? Ask away. Answers are grounded in the live scorecard.</p>
               <form className="ask-form" onSubmit={submitQuestion}>
@@ -853,7 +968,7 @@ function App() {
               {answer && <div className="answer-card" aria-live="polite"><span>✦</span>{answer}</div>}
             </section>
 
-            <section className="panel chat-panel">
+            <section className={`panel chat-panel ${activeTab !== 'chat' ? 'section-tab-hidden' : ''}`} id="fan-chat">
               <div className="panel-title"><span className="panel-icon chat-icon">☻</span><div><h2>Fan chat</h2><p><span className="live-dot" /> Matchday voices</p></div><span className="chat-count">{chat.length}</span></div>
               <div className="chat-messages" role="log" aria-label="Fan chat messages">
                 {chat.length ? chat.slice(-20).map((message, index) => <div className="chat-message" key={message._id || `${message.userId}-${index}-${message.timestamp}`}><span className="chat-avatar">{initials(message.userName)}</span><div><div className="chat-meta"><b>{message.userName}</b><time>{new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></div><p>{message.text}</p></div></div>) : <div className="chat-empty">No messages yet. Start the conversation.</div>}
@@ -869,18 +984,33 @@ function App() {
           </aside>
         </div>
         <footer className="page-footer">
-          <a className="footer-brand" href="#match" onClick={() => navigateTo('live')}>
+          <a className="footer-brand" href="#home" onClick={() => navigateTo('home')}>
             <span className="brand-mark">K</span>
             <span><strong>Krikbuzz Live</strong><small>Every ball. Every fan.</small></span>
           </a>
           <nav className="footer-nav" aria-label="Footer navigation">
             <a href="#match" onClick={() => navigateTo('live')}>Match centre</a>
-            <a href="#predictions" onClick={() => navigateTo('fan zone')}>Predictions</a>
-            <a href="#fan-zone" onClick={() => navigateTo('fan zone')}>Fan zone</a>
+            <a href="#predictions" onClick={() => navigateTo('predictions')}>Predictions</a>
+            <a href="#fan-zone" onClick={() => navigateTo('chat')}>Fan zone</a>
           </nav>
           <span className="footer-copy">© {new Date().getFullYear()} Krikbuzz Live</span>
         </footer>
       </main>
+
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {[
+          ['home', '⌂', 'Home'],
+          ['live', '⌁', 'Live'],
+          ['scorecard', '▤', 'Card'],
+          ['predictions', '◎', 'Predict'],
+          ['ask', '✦', 'Ask AI'],
+          ['chat', '☏', 'Chat']
+        ].map(([tab, icon, label]) => (
+          <button type="button" key={tab} className={activeTab === tab ? 'active' : ''} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => { setActiveTab(tab); setMobileNavOpen(false); if (tab === 'scorecard') setScorecardInnings(innings); }}>
+            <span aria-hidden="true">{icon}</span><small>{label}</small>
+          </button>
+        ))}
+      </nav>
 
       {authOpen && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAuthOpen(false); }}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <button className="modal-close" onClick={() => setAuthOpen(false)} aria-label="Close dialog">×</button>

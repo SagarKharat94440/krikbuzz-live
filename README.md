@@ -48,7 +48,7 @@ Status: implemented locally and covered by the repository tests unless marked co
 - Per-user chat rate limiting and moderation; abusive messages receive HTTP 422.
 - Grounded scorecard Q&A; an optional Groq classifier maps questions to supported scorecard facts, and the server formats every answer directly from stored deliveries. Unsupported questions are declined. Optional Groq-backed one-line commentary and AI chat moderation are enabled with `GROQ_API_KEY`; delivery fan-out does not wait for the model.
 - The default Groq model is `openai/gpt-oss-120b`; override it with `GROQ_MODEL` if needed.
-- Responsive live feed, predictions, leaderboard, chat, and accessible keyboard-operated controls.
+- Mobile-first home dashboard with live-match overview, top performers, recent AI commentary, and quick navigation; responsive live feed, predictions, leaderboard, chat, and accessible keyboard-operated controls.
 - The Live view shows only the current batting pair and two most-recent bowlers; the Scorecard tab has separate first- and second-innings selectors for full figures.
 - Installable PWA: the service worker caches the app shell and static assets, while the client stores recent balls and the latest match metadata for an offline scorecard. Live updates resume from the last stored sequence when connectivity returns.
 - Innings recap: when an innings ends, the server selects three highlights from verified scorecard facts; an available Groq model chooses which facts to feature without generating new statistics.
