@@ -619,24 +619,24 @@ function App() {
     } finally {
       setAskBusy(false);
     }
+  }
 
-    async function toggleAiCommentary() {
-      if (!token || user?.role !== 'admin') return;
-      const enabled = !aiCommentaryEnabled;
-      setAiCommentaryBusy(true);
-      setActionError('');
-      try {
-        await request(`/api/matches/${MATCH_ID}/ai-commentary`, {
-          method: 'PATCH',
-          body: JSON.stringify({ enabled })
-        }, token);
-        setAiCommentaryEnabled(enabled);
-        setMatch(previous => previous ? { ...previous, aiCommentaryEnabled: enabled } : previous);
-      } catch (error) {
-        setActionError(error.message);
-      } finally {
-        setAiCommentaryBusy(false);
-      }
+  async function toggleAiCommentary() {
+    if (!token || user?.role !== 'admin') return;
+    const enabled = !aiCommentaryEnabled;
+    setAiCommentaryBusy(true);
+    setActionError('');
+    try {
+      await request(`/api/matches/${MATCH_ID}/ai-commentary`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled })
+      }, token);
+      setAiCommentaryEnabled(enabled);
+      setMatch(previous => previous ? { ...previous, aiCommentaryEnabled: enabled } : previous);
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setAiCommentaryBusy(false);
     }
   }
 
